@@ -1,5 +1,14 @@
 # Changelog
 
+## V2.15.0
+
+### Added
+- Added support for Python 3.15
+- Added Support for Audit API via the `AuditMgr`
+
+### Removed
+- Support for Python 3.10
+
 ## V2.14.2 - 2026-11-25
 
 ### Fixed

@@ -209,3 +209,10 @@ EP_THREAT_MAP = EP_THREAT_MAPS_BASE + '/map/{}'
 EP_THREAT_MAP_ORG = EP_THREAT_MAPS_BASE + '/map/{}/{}'
 EP_ACTOR_SEARCH = EP_THREAT_MAPS_BASE + '/actor/search'
 EP_CATEGORIES = EP_THREAT_MAPS_BASE + '/{}/categories'
+
+################################################################################
+# Recorded Future Audit API
+################################################################################
+
+AUDIT_BASE_URL = BASE_URL + '/audit/iam/v1'
+EP_AUDIT_EVENT_SEARCH = AUDIT_BASE_URL + '/events/search'

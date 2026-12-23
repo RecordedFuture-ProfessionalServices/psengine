@@ -33,6 +33,8 @@ from typing_extensions import Doc
 from ..constants import (
     ASI_TOKEN_ENV_VAR,
     ASI_TOKEN_VALIDATION_REGEX,
+    AUDIT_TOKEN_ENV_VAR,
+    AUDIT_TOKEN_VALIDATION_REGEX,
     BACKOFF_FACTOR,
     POOL_MAX_SIZE,
     REQUEST_TIMEOUT,
@@ -63,6 +65,7 @@ TOKEN_CONFIG = {
         SANDBOX_TOKEN_VALIDATION_REGEX,
         'Recorded Future Sandbox',
     ),
+    'audit_token': (AUDIT_TOKEN_ENV_VAR, AUDIT_TOKEN_VALIDATION_REGEX, 'Recorded Future Audit Log'),
 }
 
 
@@ -111,6 +114,7 @@ class ConfigModel(BaseSettings):
     rf_token: RFToken | None = Field(default=os.environ.get(RF_TOKEN_ENV_VAR, ''))
     asi_token: RFToken | None = Field(default=os.environ.get(ASI_TOKEN_ENV_VAR, ''))
     sandbox_token: RFToken | None = Field(default=os.environ.get(SANDBOX_TOKEN_ENV_VAR, ''))
+    audit_token: RFToken | None = Field(default=os.environ.get(AUDIT_TOKEN_ENV_VAR, ''))
     http_proxy: str | None = None
     https_proxy: str | None = None
     client_ssl_verify: bool | None = SSL_VERIFY
@@ -216,7 +220,9 @@ class ConfigModel(BaseSettings):
         """
         directory = Path(directory)
         log = logging.getLogger(__name__)
-        data = self.model_dump_json(exclude=['rf_token', 'asi_token', 'sandbox_token'], indent=4)
+        data = self.model_dump_json(
+            exclude=['rf_token', 'asi_token', 'sandbox_token', 'audit_token'], indent=4
+        )
         OSHelpers.mkdir(directory)
         config_path = directory / file
         log.info(f'Saving config in {config_path.as_posix()}')
