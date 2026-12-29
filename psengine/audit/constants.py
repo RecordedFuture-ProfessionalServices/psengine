@@ -17,7 +17,7 @@ DEFAULT_AUDIT_PAGE_SIZE = 50
 MAX_AUDIT_PAGE_SIZE = 1000
 MAX_AUDIT_RESULTS = 10000
 
-ALLOWED_EVENT_CODES = Literal[
+ALLOWED_EVENT_TYPES = Literal[
     'LoginUsernamePassword',
     'LoginSSO',
     'LoginMFA',

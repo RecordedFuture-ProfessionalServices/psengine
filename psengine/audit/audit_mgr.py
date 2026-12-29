@@ -12,7 +12,7 @@
 ##############################################################################################
 
 import logging
-from typing import Annotated
+from typing import Annotated, get_args
 
 from pydantic import Field, validate_call
 from typing_extensions import Doc
@@ -20,7 +20,7 @@ from typing_extensions import Doc
 from ..endpoints import AUDIT_BASE_URL, EP_AUDIT_EVENT_SEARCH
 from ..helpers import TimeHelpers, connection_exceptions, debug_call
 from .client import AuditClient
-from .constants import ALLOWED_EVENT_CODES, DEFAULT_AUDIT_PAGE_SIZE, MAX_AUDIT_RESULTS
+from .constants import ALLOWED_EVENT_TYPES, DEFAULT_AUDIT_PAGE_SIZE, MAX_AUDIT_RESULTS
 from .errors import LogSearchError
 from .models import AuditEvent, SearchIn, audit_events_adapter
 
@@ -44,21 +44,21 @@ class AuditMgr:
     @validate_call
     def search_logs(
         self,
-        from_date: Annotated[
+        start_date: Annotated[
             str,
             Doc(
-                'Start of the event log time window (ISO 8061 formatted).'
-                'Maps to the `from` operator.'
+                'Start of the event log time window (ISO 8061 formatted, e.g.'
+                '2026-12-01T12:15:00Z Maps to the `from` operator.'
             ),
         ],
-        to_date: Annotated[
+        end_date: Annotated[
             str | None,
             Doc(
                 'End of the event log time window (ISO  8061 formatted). Maps to the `to` operator.'
             ),
         ] = None,
-        event_code: Annotated[
-            ALLOWED_EVENT_CODES | list[ALLOWED_EVENT_CODES] | None, Doc('One or more event types.')
+        event_type: Annotated[
+            ALLOWED_EVENT_TYPES | list[ALLOWED_EVENT_TYPES] | None, Doc('One or more event types.')
         ] = None,
         ip: Annotated[
             str | list[str] | None,
@@ -73,13 +73,32 @@ class AuditMgr:
         results_per_page: Annotated[int, Field(ge=1, le=1000)] = DEFAULT_AUDIT_PAGE_SIZE,
         max_results: Annotated[int, Field(ge=1, le=1000)] = MAX_AUDIT_RESULTS,
     ):
-        """Search and return events from the Audit API.
+        """Search and return audit events from the Audit API.
+
+        Structured parameters are converted into filter parameters.
+        Multiple IP's and Event Codes can be supplied.
+
+        Example:
+            ```python
+            from psengine.audit import AuditMgr
+
+            mgr = AuditMgr()
+            events = mgr.search_logs(
+                start_date="2026-12-01T13:30:00Z",
+                end_date="2026-12-01T13:40:00Z",
+                event_type="LoginMFA"
+            )
+
+            for e in events:
+                print(e.activity_name, e.user.email_address, e.src_endpoint.ip)
+                print(e.json())
+            ```
 
         Endpoint:
             POST `/events/search`
 
         Raises:
-            ValidationError: if any supplied parameter is of incorrect type.
+            ValidationError: If any supplied parameter is of incorrect type or out of range.
             SearchFetchError: If API error occurs.
         """
         query_params = locals()
@@ -112,9 +131,9 @@ class AuditMgr:
     @validate_call
     def _prepare_search_query(
         self,
-        from_date: str,
-        to_date: str | None = None,
-        event_code: ALLOWED_EVENT_CODES | list[ALLOWED_EVENT_CODES] | None = None,
+        start_date: str,
+        end_date: str | None = None,
+        event_type: ALLOWED_EVENT_TYPES | list[ALLOWED_EVENT_TYPES] | None = None,
         ip: str | list[str] | None = None,
         actor_email: str | None = None,
         user_email: str | None = None,
@@ -137,13 +156,15 @@ class AuditMgr:
             'limit': min(max_results, results_per_page),
         }
 
-        if not event_code:
-            query['event_code'] = [code.value for code in ALLOWED_EVENT_CODES]
+        if not event_type:
+            query['event_code'] = list(get_args(ALLOWED_EVENT_TYPES))
 
         for arg, value in params.items():
-            if arg in ['from_date', 'to_date']:
+            if arg in ['start_date', 'end_date']:
                 field, iso_time = self._process_time_arg(arg, value)
                 query[field] = iso_time
+            elif arg in ['ip', 'event_code'] and isinstance(value, str):
+                query[arg] = [value]
             else:
                 query[arg] = value
 
@@ -159,13 +180,19 @@ class AuditMgr:
         """Convert a relative time (e.g. '7d', '-3h') to an ISO date; pass anything else through.
 
         Args:
-            attr (str): Argument name (`from_date`, `to_date`); The prefix becomes the field name.
+            attr (str): Argument name (`start_date`, `end_date`); Gets converted to `to` and `from`.
             value (str): Relative time or ISO time string.
 
         Returns:
             tuple[str, str]: Query field name (`from`, `to`), and ISO formatted date (`str`).
         """
-        field = attr.split('_')[0]
+        if attr == 'end_date':
+            field = 'to'
+        elif attr == 'start_date':
+            field = 'from'
+        else:
+            field = attr.split('_')[0]
+
         if TimeHelpers.is_rel_time_valid(value):
             return field, TimeHelpers.rel_time_to_date(value) + ':00Z'
         return field, value

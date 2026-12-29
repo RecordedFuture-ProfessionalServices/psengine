@@ -70,7 +70,7 @@ class Metadata(RFBaseModel):
 
 class User(RFBaseModel):
     uid: str
-    email_addr: str | None = None
+    email_address: str | None = Field(alias='email_addr')
     name: str | None = None
 
 
@@ -87,6 +87,7 @@ class HttpRequest(RFBaseModel):
 
 
 class AuditEvent(RFBaseModel):
+    """Base class for Audit Events."""
     activity_id: int = 0
     activity_name: str | None = None
     category_uid: CategoryUID
